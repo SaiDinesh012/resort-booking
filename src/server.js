@@ -16,12 +16,14 @@ app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ extended: true, limit: "50mb" }));
 
 // Routes
+app.use("/api/auth", require("./routes/authRoutes"));
 app.use("/api/seed", require("./routes/seedRoutes"));
 app.use("/api/rooms", require("./routes/roomRoutes"));
 app.use("/api/packages", require("./routes/packageRoutes"));
 app.use("/api/bookings", require("./routes/bookingRoutes"));
 app.use("/api/customers", require("./routes/customerRoutes"));
 app.use("/api/payments", require("./routes/paymentRoutes"));
+app.use("/api/coupons", require("./routes/couponRoutes"));
 app.use("/api/dashboard", require("./routes/dashboardRoutes"));
 app.use("/api/admin/dashboard", require("./routes/dashboardRoutes"));
 app.use("/api/media", require("./routes/mediaRoutes"));

@@ -146,12 +146,21 @@ const mockFAQs = [
 const mockAttractions = [
   {
     id: "att-001",
-    name: "Mullayanagiri Peak",
-    description: "The highest peak in Karnataka at 1,930 metres offering panoramic Sahyadri views.",
-    distance: "18 km",
-    duration: "45 minutes drive",
+    name: "Jalatharangini Waterfalls",
+    description: "A picturesque forest cascade tucked inside the lush Maredumilli reserve, ideal for morning nature treks.",
+    distance: "12 km",
+    duration: "25 minutes drive",
     type: "nature",
-    image: "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600&q=80",
+    image: "https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?w=600&q=80",
+  },
+  {
+    id: "att-002",
+    name: "Amruthadhara Waterfalls",
+    description: "Sacred twin-stream waterfall surrounded by bamboo groves and ancient Eastern Ghats greenery.",
+    distance: "16 km",
+    duration: "35 minutes drive",
+    type: "nature",
+    image: "https://images.unsplash.com/photo-1511497584788-876760111969?w=600&q=80",
   },
 ];
 

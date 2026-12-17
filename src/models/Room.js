@@ -18,6 +18,7 @@ const RoomSchema = new mongoose.Schema(
     basePrice: { type: Number, required: true },
     weekendPrice: { type: Number, required: true },
     taxRate: { type: Number, default: 0.18 },
+    inventory: { type: Number, default: 5 },
     status: {
       type: String,
       enum: ["available", "occupied", "maintenance", "blocked"],
