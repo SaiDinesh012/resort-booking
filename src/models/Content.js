@@ -19,6 +19,13 @@ const BlogPostSchema = new mongoose.Schema(
     },
     seoTitle: { type: String },
     seoDescription: { type: String },
+    previousSlugs: { type: [String], default: [] },
+    canonicalUrl: { type: String },
+    ogTitle: { type: String },
+    ogDescription: { type: String },
+    ogImage: { type: String },
+    robotsIndex: { type: Boolean, default: true },
+    robotsFollow: { type: Boolean, default: true },
     tags: { type: [String], default: [] },
     readTime: { type: Number, default: 5 },
   },
@@ -85,6 +92,8 @@ const AttractionSchema = new mongoose.Schema(
 const ExperienceSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true },
+    slug: { type: String, unique: true, sparse: true, index: true },
+    previousSlugs: { type: [String], default: [] },
     title: { type: String, required: true },
     description: { type: String, required: true },
     image: { type: String, required: true },
@@ -102,6 +111,14 @@ const ExperienceSchema = new mongoose.Schema(
       default: "active",
     },
     order: { type: Number, default: 0 },
+    seoTitle: { type: String, default: "" },
+    seoDescription: { type: String, default: "" },
+    canonicalUrl: { type: String, default: "" },
+    ogTitle: { type: String, default: "" },
+    ogDescription: { type: String, default: "" },
+    ogImage: { type: String, default: "" },
+    robotsIndex: { type: Boolean, default: true },
+    robotsFollow: { type: Boolean, default: true },
   },
   { timestamps: true }
 );

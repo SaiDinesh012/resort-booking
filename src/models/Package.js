@@ -53,6 +53,15 @@ const PackageSchema = new mongoose.Schema(
     featured: { type: Boolean, default: false },
     rating: { type: Number, default: 4.9 },
     reviewCount: { type: Number, default: 0 },
+    previousSlugs: { type: [String], default: [] },
+    seoTitle: { type: String, default: "" },
+    seoDescription: { type: String, default: "" },
+    canonicalUrl: { type: String, default: "" },
+    ogTitle: { type: String, default: "" },
+    ogDescription: { type: String, default: "" },
+    ogImage: { type: String, default: "" },
+    robotsIndex: { type: Boolean, default: true },
+    robotsFollow: { type: Boolean, default: true },
   },
   { timestamps: true }
 );

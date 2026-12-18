@@ -1,13 +1,25 @@
 const { BlogPost, Review, FAQ, Attraction, Experience } = require("../models/Content");
+const Redirect = require("../models/Redirect");
+const {
+  generateUniqueSlug,
+  createWithUniqueSlug,
+  upsertAutoSlugRedirect,
+  syncEntityRedirectState,
+} = require("../utils/slug");
+const { sanitizeRichText, sanitizePlainText } = require("../utils/sanitize");
+const { getAdminFromRequest } = require("../middleware/authMiddleware");
 
 exports.getContent = async (req, res) => {
   try {
-    const { type, status } = req.query;
+    const { type, status, includeDrafts } = req.query;
     const contentType = type || "blog";
+    const isAdmin = Boolean(getAdminFromRequest(req));
+    const showAll = isAdmin && includeDrafts !== "false";
 
     if (contentType === "blog") {
       const query = {};
       if (status) query.status = status;
+      else if (!showAll) query.status = "published";
       const posts = await BlogPost.find(query).sort({ createdAt: -1 });
       return res.json(posts);
     }
@@ -15,12 +27,16 @@ exports.getContent = async (req, res) => {
     if (contentType === "review") {
       const query = {};
       if (status) query.status = status;
+      else if (!showAll) query.status = "published";
       const reviews = await Review.find(query).sort({ createdAt: -1 });
       return res.json(reviews);
     }
 
     if (contentType === "faq") {
-      const faqs = await FAQ.find({}).sort({ order: 1 });
+      const query = {};
+      if (status) query.status = status;
+      else if (!showAll) query.status = "active";
+      const faqs = await FAQ.find(query).sort({ order: 1 });
       return res.json(faqs);
     }
 
@@ -32,6 +48,7 @@ exports.getContent = async (req, res) => {
     if (contentType === "experience") {
       const query = {};
       if (status) query.status = status;
+      else if (!showAll) query.status = "active";
       const experiences = await Experience.find(query).sort({ order: 1, createdAt: -1 });
       return res.json(experiences);
     }
@@ -47,10 +64,13 @@ exports.getContentById = async (req, res) => {
     const { id } = req.params;
     const { type } = req.query;
     const contentType = type || "blog";
+    const isAdmin = Boolean(getAdminFromRequest(req));
 
     if (contentType === "blog") {
-      const post = await BlogPost.findOne({ $or: [{ id }, { slug: id }] });
-      if (!post) return res.status(404).json({ error: "Blog post not found" });
+      const post = await BlogPost.findOne({ $or: [{ id }, { slug: id }, { previousSlugs: id }] });
+      if (!post || (!isAdmin && post.status !== "published")) {
+        return res.status(404).json({ error: "Blog post not found" });
+      }
       return res.json(post);
     }
 
@@ -73,8 +93,10 @@ exports.getContentById = async (req, res) => {
     }
 
     if (contentType === "experience") {
-      const exp = await Experience.findOne({ id });
-      if (!exp) return res.status(404).json({ error: "Experience not found" });
+      const exp = await Experience.findOne({ $or: [{ id }, { slug: id }, { previousSlugs: id }] });
+      if (!exp || (!isAdmin && exp.status !== "active")) {
+        return res.status(404).json({ error: "Experience not found" });
+      }
       return res.json(exp);
     }
 
@@ -88,36 +110,74 @@ exports.createContent = async (req, res) => {
   try {
     const { type } = req.query;
     const contentType = type || "blog";
-    const body = req.body;
+    const body = { ...req.body };
 
     if (contentType === "blog") {
       const id = body.id || `blog-${Date.now()}`;
-      const slug = body.slug || body.title.toLowerCase().replace(/\s+/g, "-").replace(/[^\w-]/g, "");
-      const newPost = await BlogPost.create({ ...body, id, slug });
+      const newPost = await createWithUniqueSlug(BlogPost, body.slug || body.title, (slug) => ({
+        ...body,
+        id,
+        slug,
+        title: sanitizePlainText(body.title),
+        excerpt: sanitizePlainText(body.excerpt || ""),
+        content: sanitizeRichText(body.content || ""),
+        seoTitle: sanitizePlainText(body.seoTitle || ""),
+        seoDescription: sanitizePlainText(body.seoDescription || ""),
+        ogTitle: sanitizePlainText(body.ogTitle || ""),
+        ogDescription: sanitizePlainText(body.ogDescription || ""),
+        canonicalUrl: sanitizePlainText(body.canonicalUrl || ""),
+      }));
       return res.status(201).json(newPost);
     }
 
     if (contentType === "review") {
       const id = body.id || `rev-${Date.now()}`;
-      const newReview = await Review.create({ ...body, id });
+      const newReview = await Review.create({
+        ...body,
+        id,
+        customerName: sanitizePlainText(body.customerName),
+        title: sanitizePlainText(body.title),
+        body: sanitizePlainText(body.body),
+      });
       return res.status(201).json(newReview);
     }
 
     if (contentType === "faq") {
       const id = body.id || `faq-${Date.now()}`;
-      const newFAQ = await FAQ.create({ ...body, id });
+      const newFAQ = await FAQ.create({
+        ...body,
+        id,
+        question: sanitizePlainText(body.question),
+        answer: sanitizeRichText(body.answer),
+      });
       return res.status(201).json(newFAQ);
     }
 
     if (contentType === "attraction") {
       const id = body.id || `att-${Date.now()}`;
-      const newAttraction = await Attraction.create({ ...body, id });
+      const newAttraction = await Attraction.create({
+        ...body,
+        id,
+        name: sanitizePlainText(body.name),
+        description: sanitizeRichText(body.description),
+      });
       return res.status(201).json(newAttraction);
     }
 
     if (contentType === "experience") {
       const id = body.id || `exp-${Date.now()}`;
-      const newExperience = await Experience.create({ ...body, id });
+      const newExperience = await createWithUniqueSlug(Experience, body.slug || body.title, (slug) => ({
+        ...body,
+        id,
+        slug,
+        title: sanitizePlainText(body.title),
+        description: sanitizeRichText(body.description),
+        seoTitle: sanitizePlainText(body.seoTitle || ""),
+        seoDescription: sanitizePlainText(body.seoDescription || ""),
+        ogTitle: sanitizePlainText(body.ogTitle || ""),
+        ogDescription: sanitizePlainText(body.ogDescription || ""),
+        canonicalUrl: sanitizePlainText(body.canonicalUrl || ""),
+      }));
       return res.status(201).json(newExperience);
     }
 
@@ -132,30 +192,99 @@ exports.updateContent = async (req, res) => {
     const { id } = req.params;
     const { type } = req.query;
     const contentType = type || "blog";
-    const body = req.body;
+    const body = { ...req.body };
 
     if (contentType === "blog") {
-      const updated = await BlogPost.findOneAndUpdate({ $or: [{ id }, { slug: id }] }, { $set: body }, { new: true });
+      const existing = await BlogPost.findOne({ $or: [{ id }, { slug: id }] });
+      if (!existing) return res.status(404).json({ error: "Blog post not found" });
+
+      if (body.title) body.title = sanitizePlainText(body.title);
+      if (body.excerpt !== undefined) body.excerpt = sanitizePlainText(body.excerpt);
+      if (body.content !== undefined) body.content = sanitizeRichText(body.content);
+      if (body.seoTitle !== undefined) body.seoTitle = sanitizePlainText(body.seoTitle);
+      if (body.seoDescription !== undefined) body.seoDescription = sanitizePlainText(body.seoDescription);
+      if (body.ogTitle !== undefined) body.ogTitle = sanitizePlainText(body.ogTitle);
+      if (body.ogDescription !== undefined) body.ogDescription = sanitizePlainText(body.ogDescription);
+      if (body.canonicalUrl !== undefined) body.canonicalUrl = sanitizePlainText(body.canonicalUrl);
+
+      if (body.slug && body.slug.trim() && body.slug.trim() !== existing.slug) {
+        const nextSlug = await generateUniqueSlug(BlogPost, body.slug.trim(), existing.id);
+        if (nextSlug !== existing.slug) {
+          const prevList = Array.isArray(existing.previousSlugs) ? [...existing.previousSlugs] : [];
+          if (!prevList.includes(existing.slug)) prevList.push(existing.slug);
+          body.slug = nextSlug;
+          body.previousSlugs = prevList;
+
+          await upsertAutoSlugRedirect(Redirect, `/blog/${existing.slug}`, `/blog/${nextSlug}`);
+        } else {
+          delete body.slug;
+        }
+      } else {
+        delete body.slug;
+      }
+
+      const updated = await BlogPost.findOneAndUpdate({ id: existing.id }, { $set: body }, { new: true });
+      await syncEntityRedirectState(Redirect, "/blog", updated.slug, updated.previousSlugs, {
+        isPublished: updated.status === "published",
+      });
       return res.json(updated);
     }
 
     if (contentType === "review") {
+      if (body.title) body.title = sanitizePlainText(body.title);
+      if (body.body) body.body = sanitizePlainText(body.body);
+      if (body.reply !== undefined) body.reply = sanitizePlainText(body.reply);
       const updated = await Review.findOneAndUpdate({ id }, { $set: body }, { new: true });
       return res.json(updated);
     }
 
     if (contentType === "faq") {
+      if (body.question) body.question = sanitizePlainText(body.question);
+      if (body.answer !== undefined) body.answer = sanitizeRichText(body.answer);
       const updated = await FAQ.findOneAndUpdate({ id }, { $set: body }, { new: true });
       return res.json(updated);
     }
 
     if (contentType === "attraction") {
+      if (body.name) body.name = sanitizePlainText(body.name);
+      if (body.description !== undefined) body.description = sanitizeRichText(body.description);
       const updated = await Attraction.findOneAndUpdate({ id }, { $set: body }, { new: true });
       return res.json(updated);
     }
 
     if (contentType === "experience") {
-      const updated = await Experience.findOneAndUpdate({ id }, { $set: body }, { new: true });
+      const existing = await Experience.findOne({ $or: [{ id }, { slug: id }] });
+      if (!existing) return res.status(404).json({ error: "Experience not found" });
+
+      if (body.title) body.title = sanitizePlainText(body.title);
+      if (body.description !== undefined) body.description = sanitizeRichText(body.description);
+      if (body.seoTitle !== undefined) body.seoTitle = sanitizePlainText(body.seoTitle);
+      if (body.seoDescription !== undefined) body.seoDescription = sanitizePlainText(body.seoDescription);
+      if (body.ogTitle !== undefined) body.ogTitle = sanitizePlainText(body.ogTitle);
+      if (body.ogDescription !== undefined) body.ogDescription = sanitizePlainText(body.ogDescription);
+      if (body.canonicalUrl !== undefined) body.canonicalUrl = sanitizePlainText(body.canonicalUrl);
+
+      if (body.slug && body.slug.trim() && body.slug.trim() !== existing.slug) {
+        const nextSlug = await generateUniqueSlug(Experience, body.slug.trim(), existing.id);
+        if (existing.slug && nextSlug !== existing.slug) {
+          const prevList = Array.isArray(existing.previousSlugs) ? [...existing.previousSlugs] : [];
+          if (!prevList.includes(existing.slug)) prevList.push(existing.slug);
+          body.previousSlugs = prevList;
+          await upsertAutoSlugRedirect(Redirect, `/resort/${existing.slug}`, `/resort/${nextSlug}`);
+        }
+        body.slug = nextSlug;
+      } else if (!existing.slug && (body.title || existing.title)) {
+        body.slug = await generateUniqueSlug(Experience, body.title || existing.title, existing.id);
+      } else {
+        delete body.slug;
+      }
+
+      const updated = await Experience.findOneAndUpdate({ id: existing.id }, { $set: body }, { new: true });
+      if (updated?.slug) {
+        await syncEntityRedirectState(Redirect, "/resort", updated.slug, updated.previousSlugs, {
+          isPublished: updated.status === "active",
+        });
+      }
       return res.json(updated);
     }
 
@@ -172,27 +301,33 @@ exports.deleteContent = async (req, res) => {
     const contentType = type || "blog";
 
     if (contentType === "blog") {
-      await BlogPost.findOneAndDelete({ $or: [{ id }, { slug: id }] });
+      const deleted = await BlogPost.findOneAndDelete({ $or: [{ id }, { slug: id }] });
+      if (deleted) {
+        await syncEntityRedirectState(Redirect, "/blog", deleted.slug, deleted.previousSlugs, {
+          isDeleted: true,
+        });
+      }
       return res.json({ success: true, message: "Blog post deleted" });
     }
-
     if (contentType === "review") {
       await Review.findOneAndDelete({ id });
       return res.json({ success: true, message: "Review deleted" });
     }
-
     if (contentType === "faq") {
       await FAQ.findOneAndDelete({ id });
       return res.json({ success: true, message: "FAQ deleted" });
     }
-
     if (contentType === "attraction") {
       await Attraction.findOneAndDelete({ id });
       return res.json({ success: true, message: "Attraction deleted" });
     }
-
     if (contentType === "experience") {
-      await Experience.findOneAndDelete({ id });
+      const deleted = await Experience.findOneAndDelete({ $or: [{ id }, { slug: id }] });
+      if (deleted?.slug) {
+        await syncEntityRedirectState(Redirect, "/resort", deleted.slug, deleted.previousSlugs, {
+          isDeleted: true,
+        });
+      }
       return res.json({ success: true, message: "Experience deleted" });
     }
 

@@ -13,6 +13,14 @@ const LegalPageSchema = new mongoose.Schema(
       default: "published",
     },
     order: { type: Number, default: 0 },
+    previousSlugs: { type: [String], default: [] },
+    seoTitle: { type: String, default: "" },
+    seoDescription: { type: String, default: "" },
+    canonicalUrl: { type: String, default: "" },
+    ogTitle: { type: String, default: "" },
+    ogDescription: { type: String, default: "" },
+    robotsIndex: { type: Boolean, default: true },
+    robotsFollow: { type: Boolean, default: true },
   },
   { timestamps: true }
 );

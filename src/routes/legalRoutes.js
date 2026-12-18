@@ -7,8 +7,9 @@ const {
   createLegalPage,
   deleteLegalPage,
 } = require("../controllers/legalController");
+const { requireAdmin } = require("../middleware/authMiddleware");
 
-router.route("/").get(getLegalPages).post(createLegalPage);
-router.route("/:slug").get(getLegalPageBySlug).put(updateLegalPage).delete(deleteLegalPage);
+router.route("/").get(getLegalPages).post(requireAdmin, createLegalPage);
+router.route("/:slug").get(getLegalPageBySlug).put(requireAdmin, updateLegalPage).delete(requireAdmin, deleteLegalPage);
 
 module.exports = router;

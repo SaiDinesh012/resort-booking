@@ -29,6 +29,15 @@ const RoomSchema = new mongoose.Schema(
     featured: { type: Boolean, default: false },
     floorLevel: { type: String, default: "" },
     view: { type: String, default: "" },
+    previousSlugs: { type: [String], default: [] },
+    seoTitle: { type: String, default: "" },
+    seoDescription: { type: String, default: "" },
+    canonicalUrl: { type: String, default: "" },
+    ogTitle: { type: String, default: "" },
+    ogDescription: { type: String, default: "" },
+    ogImage: { type: String, default: "" },
+    robotsIndex: { type: Boolean, default: true },
+    robotsFollow: { type: Boolean, default: true },
   },
   { timestamps: true }
 );
