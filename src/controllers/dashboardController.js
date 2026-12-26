@@ -34,7 +34,7 @@ exports.getDashboardStats = async (req, res) => {
     // If no payments found, calculate from paid bookings
     if (totalRevenue === 0) {
       totalRevenue = bookings
-        .filter((b) => b.paymentStatus === "paid" || b.bookingStatus === "confirmed" || b.bookingStatus === "completed")
+        .filter((b) => b.paymentStatus === "paid")
         .reduce((sum, b) => sum + (b.priceBreakdown?.total || 0), 0);
     }
 
@@ -142,7 +142,7 @@ exports.getDashboardStats = async (req, res) => {
     const hasChartRevenue = revenueByMonth.some((item) => item.revenue > 0);
     if (!hasChartRevenue) {
       bookings.forEach((b) => {
-        if (b.bookingStatus === "cancelled") return;
+        if (b.bookingStatus === "cancelled" || b.paymentStatus !== "paid") return;
         const d = new Date(b.createdAt || b.checkIn || now);
         if (d.getFullYear() === currentYear) {
           const m = d.getMonth();

@@ -47,13 +47,7 @@ exports.getCoupons = async (req, res) => {
       const code = String(validate).trim().toUpperCase();
       const amount = parseFloat(amountStr || "0") || 0;
 
-      let coupon = await Coupon.findOne({ code });
-      if (!coupon) {
-        const fallback = initialCoupons.find((c) => c.code === code);
-        if (fallback) {
-          coupon = await Coupon.create(fallback);
-        }
-      }
+      const coupon = await Coupon.findOne({ code });
 
       if (!coupon) {
         return res.status(400).json({ valid: false, error: `Coupon '${code}' is invalid.` });
@@ -96,11 +90,7 @@ exports.getCoupons = async (req, res) => {
       });
     }
 
-    let coupons = await Coupon.find({}).sort({ createdAt: -1 });
-    if (coupons.length === 0) {
-      await Coupon.insertMany(initialCoupons);
-      coupons = await Coupon.find({}).sort({ createdAt: -1 });
-    }
+    const coupons = await Coupon.find({}).sort({ createdAt: -1 });
 
     res.json(coupons);
   } catch (error) {
